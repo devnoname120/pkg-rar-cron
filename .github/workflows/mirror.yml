@@ -1,0 +1,39 @@
+name: "Update devnoname120/pkg-rar mirror"
+
+on:
+  schedule:
+    # Every day at 06:00 UTC
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure the mirror deploy key
+        env:
+          MIRROR_REPOSITORY_SSH_PRIVATE_KEY: ${{ secrets.MIRROR_REPOSITORY_SSH_PRIVATE_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          install -m 600 /dev/null ~/.ssh/id_ed25519
+          printf '%s\n' "$MIRROR_REPOSITORY_SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          curl --fail --silent --show-error https://api.github.com/meta \
+            | jq -r '.ssh_keys[] | "github.com " + .' > ~/.ssh/known_hosts
+
+      - name: Clone https://tangled.org/mary.my.id/pkg-rar
+        run: git clone --mirror https://tangled.org/mary.my.id/pkg-rar pkg-rar
+
+      - name: Mirror push to https://github.com/devnoname120/pkg-rar.git
+        working-directory: ./pkg-rar
+        run: git push --mirror git@github.com:devnoname120/pkg-rar.git
+
+  workflow-keepalive:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - uses: liskin/gh-workflow-keepalive@f72ff1a1336129f29bf0166c0fd0ca6cf1bcb38c # v1.2.1
